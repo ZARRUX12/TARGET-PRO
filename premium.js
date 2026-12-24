@@ -510,7 +510,7 @@ function start(page){
     fillReviews();
   });
   new MutationObserver(fillReviews).observe(doc,{attributes:true,attributeFilter:['lang']});
-  new MutationObserver(()=>{fillCards();fillShow();fillReach()}).observe(doc,{attributes:true,attributeFilter:['lang']});
+  new MutationObserver(()=>{fillCards();fillShow();fillReach();fillVisits()}).observe(doc,{attributes:true,attributeFilter:['lang']});
 
   // City labels follow the turning globe and show the real local time.
   const worldWords={ru:['ждём ваш заказ','Принимаем заказы онлайн из любой страны','Заказывали: ','Услуга: ','В процессе: '],en:['waiting for your order','We take orders online from any country','Ordered: ','Service: ','In progress: '],uz:['buyurtmangizni kutamiz','Istalgan davlatdan onlayn buyurtma qabul qilamiz','Buyurtma: ','Xizmat: ','Jarayonda: '],cy:['буюртмангизни кутамиз','Исталган давлатдан онлайн буюртма қабул қиламиз','Буюртма: ','Хизмат: ','Жараёнда: ']};
@@ -628,10 +628,45 @@ function start(page){
       if(small!==link)a.setAttribute('href',small);
     });
   }
-  const refresh=()=>{smallNames();fillReach();fillDock();fillCards();fillRibbon();fillShow();fillReviews();watch();queue()};
+  // Real numbers at the bottom: how many people opened the site and how many followed a link from it. One browser counts once.
+  const visitWords={ru:['Посмотрели сайт','Перешли по ссылкам'],en:['Viewed the site','Followed a link'],uz:['Saytni ko‘rganlar','Havolaga o‘tganlar'],cy:['Сайтни кўрганлар','Ҳаволага ўтганлар']};
+  const visits=make('dl','tp-visits'),base='/api/'+encodeURIComponent(client),shownTotals={people:0,links:0};
+  let totals=null;
+  function fillVisits(){
+    const end=$('.site-end',page);if(!end||!totals)return;
+    if(!visits.isConnected)end.before(visits);
+    const lang=language(),from=lang+totals.people+'/'+totals.links;
+    if(visits.dataset.from===from)return;
+    visits.dataset.from=from;
+    visits.replaceChildren(...['people','links'].map((key,i)=>{
+      const box=make('div',''),name=make('dt',''),value=make('dd','');
+      name.textContent=visitWords[lang][i];const to=totals[key],start=shownTotals[key],show=n=>{value.textContent=n.toLocaleString('ru-RU')};
+      shownTotals[key]=to;show(to);
+      if(to>start&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
+        const began=performance.now();
+        requestAnimationFrame(function step(now){const p=Math.min(1,Math.max(0,(now-began)/1200));show(Math.round(start+(to-start)*(1-(1-p)**3)));if(p<1&&value.isConnected)requestAnimationFrame(step)});
+      }
+      box.append(name,value);return box;
+    }));
+  }
+  const countTotals=()=>fetch(base+'/totals').then(r=>r.ok?r.json():null).then(data=>{
+    if(Number.isInteger(data?.people)&&Number.isInteger(data?.links)&&data.people>0){totals=data;fillVisits()}
+  }).catch(()=>{});
+  const once=event=>{
+    const key='tp-'+event+':'+client;
+    try{if(localStorage.getItem(key))return Promise.resolve();localStorage.setItem(key,'1')}catch{}
+    return fetch(base+'/events',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({event}),keepalive:true}).catch(()=>{});
+  };
+  if(parent===window)once('visitor').then(countTotals);
+  const followed=event=>{
+    const link=event.target.closest?.('a[href]');
+    if(link&&(link.protocol==='tel:'||/^https?:$/.test(link.protocol)&&link.host!==location.host))once('visitor-link').then(countTotals);
+  };
+  page.addEventListener('click',followed,true);page.addEventListener('auxclick',event=>{if(event.button===1)followed(event)},true);
+  const refresh=()=>{smallNames();fillVisits();fillReach();fillDock();fillCards();fillRibbon();fillShow();fillReviews();watch();queue()};
   let timer;
   new MutationObserver(records=>{
-    if(records.every(r=>ribbon.contains(r.target)||dock.contains(r.target)||reviews.contains(r.target)||show.contains(r.target)||reach.contains(r.target)||labels.some(l=>l.e.contains(r.target))))return;
+    if(records.every(r=>ribbon.contains(r.target)||dock.contains(r.target)||reviews.contains(r.target)||show.contains(r.target)||reach.contains(r.target)||visits.contains(r.target)||labels.some(l=>l.e.contains(r.target))))return;
     clearTimeout(timer);timer=setTimeout(refresh,60);
   }).observe(main,{childList:true,subtree:true,characterData:true});
   new MutationObserver(()=>{refresh();live?.then(m=>m?.wake())}).observe(page,{attributes:true,attributeFilter:['data-motion']});

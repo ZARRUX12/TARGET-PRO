@@ -343,3 +343,11 @@ html.tp-intro .luxury .crown{animation:tp-drop .9s .5s var(--tp-ease) both!impor
 
 /* Social names in small letters */
 .luxury .panel.social small,.address-panel>a[href^="https://t.me/"]:not(.metal){text-transform:lowercase}
+
+/* Visitor numbers above the footer. */
+.tp-visits{width:min(560px,calc(100% - 32px));margin:36px auto 20px;display:grid;grid-template-columns:1fr 1fr;border-block:1px solid #ffc20055;text-align:center}
+.tp-visits>div{display:flex;flex-direction:column-reverse;justify-content:flex-end;gap:4px;padding:20px 10px;min-width:0}
+.tp-visits>div+div{border-left:1px solid #ffc20055}
+.tp-visits dd{margin:0;font:800 clamp(30px,7vw,42px)/1.1 Manrope,sans-serif;font-variant-numeric:tabular-nums;color:#ffc200}
+.tp-visits dt{font-size:15px;line-height:1.35}
+.luxury:not([data-theme=dark]) .tp-visits dd{color:#8a5a00}
